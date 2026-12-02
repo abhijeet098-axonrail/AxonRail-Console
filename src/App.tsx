@@ -45,11 +45,15 @@ export default function App() {
 
   const runBot = async (bot: typeof BOTS[number]) => {
     if (!sandbox) return;
+    if (!customInput.trim()) {
+      setErrorMsg(`⚠️ Input required: Please enter a URL, JSON, or text above before running ${bot.name} (₹0.00 deducted).`);
+      return;
+    }
     setCallingId(bot.id); setErrorMsg('');
     try {
-      const res = await fetch(API_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ api_key: sandbox.api_key, target_utility_agent: bot.id, input: customInput.trim() || bot.placeholder }) });
+      const res = await fetch(API_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ api_key: sandbox.api_key, target_utility_agent: bot.id, input: customInput.trim() }) });
       const json = await res.json();
-      if (!res.ok) setErrorMsg(json.error || 'Settlement failed');
+      if (!res.ok) setErrorMsg(json.error || 'Settlement failed (₹0.00 deducted)');
       else { setLastResponse(json); setSandbox((p: any) => ({ ...p, sandbox_balance: json.billing_breakdown_inr.remaining_sandbox_balance, total_calls: p.total_calls + 1 })); }
     } catch (err: any) { setErrorMsg(err?.message || 'Network error'); }
     setCallingId(null);
@@ -80,17 +84,24 @@ export default function App() {
             <div className="mt-4 space-y-3">
               <div className="p-2.5 bg-slate-950 border border-slate-800 rounded flex flex-wrap justify-between items-center gap-2 text-xs">
                 <span>API KEY: <code className="text-emerald-400 select-all">{sandbox.api_key}</code></span>
-                <div className="flex items-center gap-3"><span className="text-emerald-400 text-[10px]">SETTLED CALLS: {sandbox.total_calls}</span><button onClick={() => { setSandbox(null); setLastResponse(null); setCustomInput(''); }} className="text-[10px] text-slate-400 hover:text-white underline">+ NEW KEY</button></div>
+                <div className="flex items-center gap-3"><span className="text-emerald-400 text-[10px]">SETTLED CALLS: {sandbox.total_calls}</span><button onClick={() => { setSandbox(null); setLastResponse(null); setCustomInput(''); setErrorMsg(''); }} className="text-[10px] text-slate-400 hover:text-white underline">+ NEW KEY</button></div>
               </div>
-              <input type="text" placeholder="Enter custom URL, JSON string, Topic, or Text to test bots (optional)" value={customInput} onChange={(e) => setCustomInput(e.target.value)} className="w-full bg-slate-950 border border-cyan-800/60 rounded px-3 py-2 text-xs text-cyan-200 focus:outline-none" />
+              <input type="text" placeholder="Required: Enter custom URL, JSON string, Topic, or Text to test bots" value={customInput} onChange={(e) => { setCustomInput(e.target.value); if (errorMsg) setErrorMsg(''); }} className="w-full bg-slate-950 border border-cyan-800/60 rounded px-3 py-2 text-xs text-cyan-200 focus:outline-none focus:border-emerald-400" />
             </div>
           )}
-          {errorMsg && <div className="mt-2 text-xs text-rose-400">{errorMsg}</div>}
+          {errorMsg && <div className="mt-2.5 p-2 rounded bg-rose-950/50 border border-rose-500/40 text-xs text-rose-300">{errorMsg}</div>}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {BOTS.map((bot) => (
             <div key={bot.id} className="border border-slate-800 bg-slate-900/60 p-3.5 rounded-xl flex flex-col justify-between">
-              <div><div className="flex justify-between text-[11px] font-bold"><span className="text-cyan-400">{bot.id}</span><span className="text-emerald-400">₹{bot.price.toFixed(2)} + ₹0.12</span></div><div className="text-xs text-white font-semibold mt-1">{bot.name}</div><div className="text-[10px] text-slate-500 mt-1 truncate">Default: {bot.placeholder}</div></div>
+              <div>
+                <div className="flex justify-between text-[11px] font-bold"><span className="text-cyan-400">{bot.id}</span><span className="text-emerald-400">₹{bot.price.toFixed(2)} + ₹0.12</span></div>
+                <div className="text-xs text-white font-semibold mt-1">{bot.name}</div>
+                <div className="flex items-center justify-between gap-2 mt-1">
+                  <span className="text-[10px] text-slate-500 truncate">Sample: {bot.placeholder}</span>
+                  {sandbox && <button type="button" onClick={() => { setCustomInput(bot.placeholder); setErrorMsg(''); }} className="text-[10px] text-cyan-400 hover:underline shrink-0">Use sample</button>}
+                </div>
+              </div>
               <button onClick={() => runBot(bot)} disabled={!sandbox || callingId === bot.id} className="mt-3 w-full bg-slate-800 hover:bg-emerald-500 hover:text-slate-950 text-emerald-400 border border-emerald-500/30 text-[11px] font-bold py-1.5 rounded disabled:opacity-40">{callingId === bot.id ? 'EXECUTING...' : sandbox ? 'RUN & SETTLE LIVE' : 'GENERATE KEY FIRST'}</button>
             </div>
           ))}
@@ -98,7 +109,7 @@ export default function App() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="border border-slate-800 bg-slate-950 p-3.5 rounded-xl">
             <div className="flex justify-between text-[10px] text-slate-400 mb-2"><span>LIVE BOT EXECUTION OUTPUT (REAL JSON)</span>{lastResponse && <span className="text-emerald-400">REAL TIME: {lastResponse.real_execution_ms}ms</span>}</div>
-            <pre className="text-[11px] text-cyan-300 bg-slate-900 p-3 rounded border border-slate-800 overflow-x-auto max-h-48">{lastResponse ? JSON.stringify(lastResponse, null, 2) : '// Generate key & click "RUN & SETTLE LIVE" on any bot above'}</pre>
+            <pre className="text-[11px] text-cyan-300 bg-slate-900 p-3 rounded border border-slate-800 overflow-x-auto max-h-48">{lastResponse ? JSON.stringify(lastResponse, null, 2) : '// Generate key, enter input above & click "RUN & SETTLE LIVE"'}</pre>
           </div>
           <div className="border border-slate-800 bg-slate-950 p-3.5 rounded-xl">
             <div className="flex justify-between text-[10px] text-slate-400 mb-2"><span>5-LINE PYTHON AGENT SDK</span><button onClick={() => { navigator.clipboard.writeText(pyCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} className="text-emerald-400">{copied ? 'COPIED!' : 'COPY'}</button></div>
