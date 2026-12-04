@@ -137,3 +137,15 @@ export default function App() {
             <pre className="text-[11px] text-cyan-300 bg-slate-900 p-3 rounded border border-slate-800 overflow-x-auto max-h-48">{lastResponse ? JSON.stringify(lastResponse, null, 2) : '// Auto-wallet ready! Click "Use sample" on any bot & run live'}</pre>
           </div>
           <div className="border border-slate-800 bg-slate-950 p-3.5 rounded-xl">
+                        <div className="flex justify-between text-[10px] text-slate-400 mb-2">
+              <span>5-LINE PYTHON AGENT SDK</span>
+              <button onClick={() => { navigator.clipboard.writeText(pyCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} className="text-emerald-400">{copied ? 'COPIED!' : 'COPY'}</button>
+            </div>
+            <pre className="text-[11px] text-slate-300 bg-slate-900 p-3 rounded border border-slate-800 overflow-x-auto max-h-48">{pyCode}</pre>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
+
