@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { BootScreen } from './BootScreen';
 
@@ -28,33 +28,58 @@ export default function App() {
   const [callingId, setCallingId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [copied, setCopied] = useState(false);
+  const autoInitRef = useRef(false);
 
   useEffect(() => { sandbox ? localStorage.setItem('axr_client_session', JSON.stringify(sandbox)) : localStorage.removeItem('axr_client_session'); }, [sandbox]);
   useEffect(() => { localStorage.setItem('axr_client_input', customInput); }, [customInput]);
   useEffect(() => { lastResponse ? localStorage.setItem('axr_client_res', JSON.stringify(lastResponse)) : localStorage.removeItem('axr_client_res'); }, [lastResponse]);
 
+  const provisionKey = async (name: string) => {
+    setLoading(true); setErrorMsg('');
+    const hex = Array.from(crypto.getRandomValues(new Uint8Array(10))).map((b) => b.toString(16).padStart(2, '0')).join('');
+    const { data, error } = await supabase
+      .from('developer_sandboxes')
+      .insert([{ developer_name: name, api_key: `axr_test_${hex}`, sandbox_balance: 500.0, total_calls: 0 }])
+      .select()
+      .single();
+    if (error) setErrorMsg(error.message);
+    else setSandbox(data);
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    if (!sandbox && !autoInitRef.current) {
+      autoInitRef.current = true;
+      const guestTag = `Guest-Builder-${Math.floor(1000 + Math.random() * 9000)}`;
+      provisionKey(guestTag);
+    }
+  }, [sandbox]);
+
   const createKey = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!devName.trim()) return;
-    setLoading(true); setErrorMsg('');
-    const hex = Array.from(crypto.getRandomValues(new Uint8Array(10))).map((b) => b.toString(16).padStart(2, '0')).join('');
-    const { data, error } = await supabase.from('developer_sandboxes').insert([{ developer_name: devName.trim(), api_key: `axr_test_${hex}`, sandbox_balance: 500.0, total_calls: 0 }]).select().single();
-    error ? setErrorMsg(error.message) : setSandbox(data);
-    setLoading(false);
+    await provisionKey(devName.trim());
   };
 
   const runBot = async (bot: typeof BOTS[number]) => {
     if (!sandbox) return;
     if (!customInput.trim()) {
-      setErrorMsg(`⚠️ Input required: Please enter a URL, JSON, or text above before running ${bot.name} (₹0.00 deducted).`);
+      setErrorMsg(`⚠️ Input required: Enter a URL, JSON, or text above (or click "Use sample") before running ${bot.name}. ₹0.00 deducted.`);
       return;
     }
     setCallingId(bot.id); setErrorMsg('');
     try {
-      const res = await fetch(API_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ api_key: sandbox.api_key, target_utility_agent: bot.id, input: customInput.trim() }) });
+      const res = await fetch(API_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ api_key: sandbox.api_key, target_utility_agent: bot.id, input: customInput.trim() }),
+      });
       const json = await res.json();
       if (!res.ok) setErrorMsg(json.error || 'Settlement failed (₹0.00 deducted)');
-      else { setLastResponse(json); setSandbox((p: any) => ({ ...p, sandbox_balance: json.billing_breakdown_inr.remaining_sandbox_balance, total_calls: p.total_calls + 1 })); }
+      else {
+        setLastResponse(json);
+        setSandbox((p: any) => ({ ...p, sandbox_balance: json.billing_breakdown_inr.remaining_sandbox_balance, total_calls: p.total_calls + 1 }));
+      }
     } catch (err: any) { setErrorMsg(err?.message || 'Network error'); }
     setCallingId(null);
   };
@@ -66,27 +91,27 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#020617] text-slate-200 font-mono">
       <header className="border-b border-cyan-950/60 bg-slate-950/80 px-6 py-3.5 flex justify-between items-center sticky top-0 z-30 backdrop-blur">
-        <div className="flex items-center gap-3"><span className="font-sans font-black text-white text-lg">AxonRail</span><span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-bold">DEVELOPER CONSOLE</span></div>
-        <span className="text-[10px] text-cyan-400">M2M SETTLEMENT GATEWAY // v1.0</span>
+        <div className="flex items-center gap-3"><span className="font-sans font-black text-white text-lg">AxonRail</span><span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-bold">UNIVERSAL AGENT WALLET</span></div>
+        <span className="text-[10px] text-cyan-400">1 KEY • 100 PAID MCP TOOLS // v1.1</span>
       </header>
       <main className="max-w-5xl mx-auto p-6 space-y-5">
         <div className="border border-emerald-500/30 bg-slate-900/70 p-5 rounded-xl">
           <div className="flex flex-wrap justify-between items-center gap-4">
-            <div><span className="text-[10px] text-emerald-400">INSTANT M2M TESTNET // ₹0.12 FLAT MICRO-TOLL</span><h1 className="text-xl font-bold text-white mt-0.5">Autonomous Agent API & Utility Sandbox</h1></div>
-            {sandbox && <div className="bg-slate-950 border border-emerald-500/40 px-4 py-2 rounded-lg"><div className="text-[10px] text-slate-400">SANDBOX CREDITS</div><div className="text-2xl font-bold text-emerald-400">₹{Number(sandbox.sandbox_balance).toFixed(2)}</div></div>}
+            <div><span className="text-[10px] text-emerald-400">ZERO BUYER SURCHARGE // DETERMINISTIC M2M SETTLEMENT</span><h1 className="text-xl font-bold text-white mt-0.5">1 Sandbox Key for Every Paid MCP & Agent Tool</h1></div>
+            {sandbox && <div className="bg-slate-950 border border-emerald-500/40 px-4 py-2 rounded-lg"><div className="text-[10px] text-slate-400">ACTIVE WALLET BALANCE</div><div className="text-2xl font-bold text-emerald-400">₹{Number(sandbox.sandbox_balance).toFixed(2)}</div></div>}
           </div>
           {!sandbox ? (
             <form onSubmit={createKey} className="mt-4 flex flex-col sm:flex-row gap-2 max-w-lg">
               <input type="text" placeholder="Your Agent / Project Name (e.g., AutoGPT-Node)" value={devName} onChange={(e) => setDevName(e.target.value)} className="flex-1 bg-slate-950 border border-slate-700 rounded px-3 py-2 text-xs text-white" required />
-              <button type="submit" disabled={loading} className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs px-5 py-2 rounded">{loading ? 'CREATING...' : 'GET ₹500 SANDBOX KEY'}</button>
+              <button type="submit" disabled={loading} className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs px-5 py-2 rounded">{loading ? 'INITIALIZING WALLET...' : 'GET ₹500 SANDBOX KEY'}</button>
             </form>
           ) : (
             <div className="mt-4 space-y-3">
               <div className="p-2.5 bg-slate-950 border border-slate-800 rounded flex flex-wrap justify-between items-center gap-2 text-xs">
-                <span>API KEY: <code className="text-emerald-400 select-all">{sandbox.api_key}</code></span>
-                <div className="flex items-center gap-3"><span className="text-emerald-400 text-[10px]">SETTLED CALLS: {sandbox.total_calls}</span><button onClick={() => { setSandbox(null); setLastResponse(null); setCustomInput(''); setErrorMsg(''); }} className="text-[10px] text-slate-400 hover:text-white underline">+ NEW KEY</button></div>
+                <span>API KEY ({sandbox.developer_name}): <code className="text-emerald-400 select-all">{sandbox.api_key}</code></span>
+                <div className="flex items-center gap-3"><span className="text-emerald-400 text-[10px]">SETTLED CALLS: {sandbox.total_calls}</span><button onClick={() => { setSandbox(null); setLastResponse(null); setCustomInput(''); setErrorMsg(''); }} className="text-[10px] text-slate-400 hover:text-white underline">+ CUSTOM KEY</button></div>
               </div>
-              <input type="text" placeholder="Required: Enter custom URL, JSON string, Topic, or Text to test bots" value={customInput} onChange={(e) => { setCustomInput(e.target.value); if (errorMsg) setErrorMsg(''); }} className="w-full bg-slate-950 border border-cyan-800/60 rounded px-3 py-2 text-xs text-cyan-200 focus:outline-none focus:border-emerald-400" />
+              <input type="text" placeholder="Enter URL, JSON string, Topic, or Text (or click 'Use sample' below)" value={customInput} onChange={(e) => { setCustomInput(e.target.value); if (errorMsg) setErrorMsg(''); }} className="w-full bg-slate-950 border border-cyan-800/60 rounded px-3 py-2 text-xs text-cyan-200 focus:outline-none focus:border-emerald-400" />
             </div>
           )}
           {errorMsg && <div className="mt-2.5 p-2 rounded bg-rose-950/50 border border-rose-500/40 text-xs text-rose-300">{errorMsg}</div>}
@@ -95,28 +120,20 @@ export default function App() {
           {BOTS.map((bot) => (
             <div key={bot.id} className="border border-slate-800 bg-slate-900/60 p-3.5 rounded-xl flex flex-col justify-between">
               <div>
-                <div className="flex justify-between text-[11px] font-bold"><span className="text-cyan-400">{bot.id}</span><span className="text-emerald-400">₹{bot.price.toFixed(2)} + ₹0.12</span></div>
+                <div className="flex justify-between text-[11px] font-bold"><span className="text-cyan-400">{bot.id}</span><span className="text-emerald-400">₹{bot.price.toFixed(2)} / call</span></div>
                 <div className="text-xs text-white font-semibold mt-1">{bot.name}</div>
                 <div className="flex items-center justify-between gap-2 mt-1">
                   <span className="text-[10px] text-slate-500 truncate">Sample: {bot.placeholder}</span>
                   {sandbox && <button type="button" onClick={() => { setCustomInput(bot.placeholder); setErrorMsg(''); }} className="text-[10px] text-cyan-400 hover:underline shrink-0">Use sample</button>}
                 </div>
               </div>
-              <button onClick={() => runBot(bot)} disabled={!sandbox || callingId === bot.id} className="mt-3 w-full bg-slate-800 hover:bg-emerald-500 hover:text-slate-950 text-emerald-400 border border-emerald-500/30 text-[11px] font-bold py-1.5 rounded disabled:opacity-40">{callingId === bot.id ? 'EXECUTING...' : sandbox ? 'RUN & SETTLE LIVE' : 'GENERATE KEY FIRST'}</button>
+              <button onClick={() => runBot(bot)} disabled={!sandbox || callingId === bot.id} className="mt-3 w-full bg-slate-800 hover:bg-emerald-500 hover:text-slate-950 text-emerald-400 border border-emerald-500/30 text-[11px] font-bold py-1.5 rounded disabled:opacity-40">{callingId === bot.id ? 'EXECUTING...' : sandbox ? 'RUN & SETTLE LIVE' : 'INITIALIZING...'}</button>
             </div>
           ))}
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="border border-slate-800 bg-slate-950 p-3.5 rounded-xl">
             <div className="flex justify-between text-[10px] text-slate-400 mb-2"><span>LIVE BOT EXECUTION OUTPUT (REAL JSON)</span>{lastResponse && <span className="text-emerald-400">REAL TIME: {lastResponse.real_execution_ms}ms</span>}</div>
-            <pre className="text-[11px] text-cyan-300 bg-slate-900 p-3 rounded border border-slate-800 overflow-x-auto max-h-48">{lastResponse ? JSON.stringify(lastResponse, null, 2) : '// Generate key, enter input above & click "RUN & SETTLE LIVE"'}</pre>
+            <pre className="text-[11px] text-cyan-300 bg-slate-900 p-3 rounded border border-slate-800 overflow-x-auto max-h-48">{lastResponse ? JSON.stringify(lastResponse, null, 2) : '// Auto-wallet ready! Click "Use sample" on any bot & run live'}</pre>
           </div>
           <div className="border border-slate-800 bg-slate-950 p-3.5 rounded-xl">
-            <div className="flex justify-between text-[10px] text-slate-400 mb-2"><span>5-LINE PYTHON AGENT SDK</span><button onClick={() => { navigator.clipboard.writeText(pyCode); setCopied(true); setTimeout(() => setCopied(false), 1500); }} className="text-emerald-400">{copied ? 'COPIED!' : 'COPY'}</button></div>
-            <pre className="text-[11px] text-slate-300 bg-slate-900 p-3 rounded border border-slate-800 overflow-x-auto max-h-48">{pyCode}</pre>
-          </div>
-        </div>
-      </main>
-    </div>
-  );
-}
