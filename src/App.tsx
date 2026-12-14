@@ -137,6 +137,24 @@ export default function App() {
             <div>
               <span className="text-[10px] text-emerald-400">ZERO BUYER SURCHARGE // DETERMINISTIC M2M SETTLEMENT</span>
               <h1 className="text-xl font-bold text-white mt-0.5">1 Sandbox Key for Every Paid MCP &amp; Agent Tool</h1>
+              <div className="flex flex-wrap items-center gap-3 mt-2 text-xs">
+  <a
+    href="https://glama.ai/mcp/servers/abhijeet098-axonrail/axonrail-mcp"
+    target="_blank"
+    rel="noopener noreferrer"
+    className="px-2.5 py-1 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
+  >
+    ✓ Listed on Glama MCP Registry
+  </a>
+  <a
+    href="https://github.com/abhijeet098-axonrail/axonrail-mcp"
+    target="_blank"
+    rel="noopener noreferrer"
+    className="px-2.5 py-1 rounded border border-zinc-700 bg-zinc-900 text-zinc-300 hover:border-zinc-500"
+  >
+    npx github:abhijeet098-axonrail/axonrail-mcp
+  </a>
+</div>
             </div>
             {sandbox && (
               <div className="bg-slate-950 border border-emerald-500/40 px-4 py-2 rounded-lg">
