@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { BootScreen } from './BootScreen';
 
 const BASE_API = ['https://', 'axon-rail-core', '.vercel.app/api/v1'].join('');
 const CREATE_KEY_ENDPOINT = `${BASE_API}/create-key`;
 const SETTLE_ENDPOINT = `${BASE_API}/settle`;
+const LEDGER_ENDPOINT = `${BASE_API}/ledger`;
 
 const BOTS = [
   { id: 'AXON-URL-VERIFIER', name: 'URL Verifier', price: 0.25, placeholder: 'https://github.com' },
@@ -13,6 +14,16 @@ const BOTS = [
   { id: 'AXON-HASH-NOTARY', name: 'SHA-256 Notary', price: 0.3, placeholder: 'AxonRail-Audit-Proof' },
   { id: 'AXON-FX-ORACLE', name: 'Live FX Oracle', price: 0.4, placeholder: 'USD spot rates' },
 ];
+
+type LedgerEntry = {
+  tx_id: string;
+  tool_id: string;
+  gross_amount: number | string;
+  creator_share: number | string;
+  protocol_fee: number | string;
+  status: string;
+  created_at: string;
+};
 
 const readLS = (k: string) => {
   try {
@@ -28,6 +39,7 @@ export default function App() {
   const [sandbox, setSandbox] = useState<any>(() => readLS('axr_client_session'));
   const [customInput, setCustomInput] = useState<string>(() => localStorage.getItem('axr_client_input') || '');
   const [lastResponse, setLastResponse] = useState<any>(() => readLS('axr_client_res'));
+  const [ledger, setLedger] = useState<LedgerEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const [callingId, setCallingId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
@@ -47,6 +59,24 @@ export default function App() {
     if (lastResponse) localStorage.setItem('axr_client_res', JSON.stringify(lastResponse));
     else localStorage.removeItem('axr_client_res');
   }, [lastResponse]);
+
+  const fetchLedger = useCallback(async (apiKey: string) => {
+    try {
+      const res = await fetch(`${LEDGER_ENDPOINT}?api_key=${encodeURIComponent(apiKey)}`);
+      if (!res.ok) return;
+      const json = await res.json();
+      if (Array.isArray(json.entries)) setLedger(json.entries);
+    } catch {
+    }
+  }, []);
+
+  useEffect(() => {
+    if (sandbox?.api_key) {
+      fetchLedger(sandbox.api_key);
+    } else {
+      setLedger([]);
+    }
+  }, [sandbox?.api_key, fetchLedger]);
 
   const provisionKey = async (name: string) => {
     setLoading(true);
@@ -102,8 +132,9 @@ export default function App() {
         setSandbox((p: any) => ({
           ...p,
           sandbox_balance: json.billing_breakdown_inr.remaining_sandbox_balance,
-          total_calls: p.total_calls + 1,
+          total_calls: (p?.total_calls || 0) + 1,
         }));
+        fetchLedger(sandbox.api_key);
       }
     } catch (err: any) {
       setErrorMsg(err?.message || 'Network error');
@@ -128,7 +159,7 @@ export default function App() {
             UNIVERSAL AGENT WALLET
           </span>
         </div>
-        <span className="text-[10px] text-cyan-400">1 KEY • 100 PAID MCP TOOLS // v1.2</span>
+        <span className="text-[10px] text-cyan-400">ATOMIC POSTGRES LEDGER // v1.3</span>
       </header>
 
       <main className="max-w-5xl mx-auto p-6 space-y-5">
@@ -138,27 +169,29 @@ export default function App() {
               <span className="text-[10px] text-emerald-400">ZERO BUYER SURCHARGE // DETERMINISTIC M2M SETTLEMENT</span>
               <h1 className="text-xl font-bold text-white mt-0.5">1 Sandbox Key for Every Paid MCP &amp; Agent Tool</h1>
               <div className="flex flex-wrap items-center gap-3 mt-2 text-xs">
-  <a
-    href="https://glama.ai/mcp/servers/abhijeet098-axonrail/axonrail-mcp"
-    target="_blank"
-    rel="noopener noreferrer"
-    className="px-2.5 py-1 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
-  >
-    ✓ Listed on Glama MCP Registry
-  </a>
-  <a
-    href="https://github.com/abhijeet098-axonrail/axonrail-mcp"
-    target="_blank"
-    rel="noopener noreferrer"
-    className="px-2.5 py-1 rounded border border-zinc-700 bg-zinc-900 text-zinc-300 hover:border-zinc-500"
-  >
-    npx github:abhijeet098-axonrail/axonrail-mcp
-  </a>
-</div>
+                <a
+                  href="https://glama.ai/mcp/servers/abhijeet098-axonrail/axonrail-mcp"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-2.5 py-1 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
+                >
+                  ✓ Listed on Glama MCP Registry
+                </a>
+                <a
+                  href="https://github.com/abhijeet098-axonrail/axonrail-mcp"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-2.5 py-1 rounded border border-zinc-700 bg-zinc-900 text-zinc-300 hover:border-zinc-500"
+                >
+                  npx github:abhijeet098-axonrail/axonrail-mcp
+                </a>
+              </div>
             </div>
             {sandbox && (
               <div className="bg-slate-950 border border-emerald-500/40 px-4 py-2 rounded-lg">
-                <div className="text-[10px] text-slate-400">ACTIVE WALLET BALANCE</div>
+                <div className="text-[10px] text-slate-400">
+                  {sandbox.reused_existing_wallet ? 'IP-BOUND WALLET RESTORED' : 'ACTIVE WALLET BALANCE'}
+                </div>
                 <div className="text-2xl font-bold text-emerald-400">₹{Number(sandbox.sandbox_balance).toFixed(2)}</div>
               </div>
             )}
@@ -192,6 +225,7 @@ export default function App() {
                 <div className="flex items-center gap-3">
                   <span className="text-emerald-400 text-[10px]">SETTLED CALLS: {sandbox.total_calls}</span>
                   <button
+                    type="button"
                     onClick={() => {
                       setSandbox(null);
                       setLastResponse(null);
@@ -206,7 +240,7 @@ export default function App() {
               </div>
               <input
                 type="text"
-                                placeholder="Enter URL, JSON string, Topic, or Text (or click 'Use sample' below)"
+                placeholder="Enter URL, JSON string, Topic, or Text (or click 'Use sample' below)"
                 value={customInput}
                 onChange={(e) => {
                   setCustomInput(e.target.value);
